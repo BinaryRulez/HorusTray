@@ -1,0 +1,108 @@
+name: CI
+
+# Every push and pull request is built and tested on Windows.
+# A push to main whose version.txt holds a version without a release publishes that release.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $v = (Get-Content version.txt -Raw).Trim()
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "version.txt must contain MAJOR.MINOR.PATCH, found '$v'" }
+          if (-not (Select-String -Path CHANGELOG.md -Pattern "^## \[$([regex]::Escape($v))\]" -Quiet)) { throw "CHANGELOG.md has no section for $v" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $v"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build
+        run: dotnet build src/HorusTray/HorusTray.csproj -c Release -o out --nologo
+
+      - name: Check install.ps1 syntax
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/install.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors | Out-String | Write-Host; throw 'install.ps1 has syntax errors' }
+
+      - name: Smoke tests
+        shell: pwsh
+        run: ./tests/smoke.ps1 -Exe out/HorusTray.exe -ExpectedVersion ${{ steps.version.outputs.version }}
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item out/HorusTray.exe dist/
+          $hash = (Get-FileHash dist/HorusTray.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$PWD/dist/HorusTray.exe.sha256", "$hash  HorusTray.exe`n")
+          Get-Item dist/* | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HorusTray-${{ steps.version.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: HorusTray-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Create the release if this version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag already exists: nothing to publish."
+            exit 0
+          fi
+          # Release notes = the CHANGELOG section of this version.
+          awk -v v="$VERSION" '/^## \[/ { p = index($0, "[" v "]") > 0; next } p' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "HorusTray $VERSION" > notes.md
+          cat >> notes.md <<'NOTES'
+
+          ---
+          **Install or update** (PowerShell, no admin rights needed):
+          ```powershell
+          irm https://raw.githubusercontent.com/BinaryRulez/HorusTray/main/install.ps1 | iex
+          ```
+          Or download `HorusTray.exe` below and double-click it. Already installed? Right-click the eye › *Check for updates*.
+          NOTES
+          gh release create "$tag" dist/HorusTray.exe dist/HorusTray.exe.sha256 install.ps1 \
+            --title "HorusTray $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
