@@ -3,8 +3,8 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Forms;
+using BinaryRulez;
 using HorusTray.Core;
 using HorusTray.Setup;
 using HorusTray.Util;
@@ -20,13 +20,14 @@ namespace HorusTray.Tray
         private readonly SynchronizationContext _ui;
         private readonly TrayPromoter _promoter = new TrayPromoter();
         private readonly NotifyIcon _icon;
+        private readonly UpdateMenu _updates;
         private readonly Icon _iconImage;
         private readonly ContextMenuStrip _menu = new ContextMenuStrip();
         private readonly EventWaitHandle _exitEvent;
         private readonly RegisteredWaitHandle _exitWait;
 
-        private ToolStripMenuItem _version, _update, _language, _langAuto, _langEn, _langFr, _about, _quit;
-        private bool _checking, _exiting;
+        private ToolStripMenuItem _version, _language, _langAuto, _langEn, _langFr, _about, _quit;
+        private bool _exiting;
 
         public TrayApp(bool firstRun, bool updated)
         {
@@ -38,6 +39,7 @@ namespace HorusTray.Tray
 
             _iconImage = HorusIcon.Load();
             _icon = new NotifyIcon { Icon = _iconImage, Visible = false };
+            _updates = new UpdateMenu(_icon, AppInfo.Name, AppInfo.Version, FindUpdate, () => L.Lang == "fr") { LogError = Log.Error };
             BuildMenu();
             ApplyTexts();
             _icon.ContextMenuStrip = _menu;
@@ -47,8 +49,8 @@ namespace HorusTray.Tray
             _exitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Instance.ExitEventName);
             _exitWait = ThreadPool.RegisterWaitForSingleObject(_exitEvent, (s, t) => _ui.Post(_ => Shutdown(false), null), null, Timeout.Infinite, true);
 
-            if (firstRun) _icon.ShowBalloonTip(8000, L.T("installed_title"), L.T("installed_text"), ToolTipIcon.Info);
-            else if (updated) _icon.ShowBalloonTip(6000, L.T("updated_title"), L.T("updated_text", AppInfo.VersionText), ToolTipIcon.Info);
+            if (firstRun) _updates.Notify(L.T("installed_title"), L.T("installed_text"));
+            else if (updated) _updates.Notify(L.T("updated_title"), L.T("updated_text", AppInfo.VersionText));
 
             // Give back the start-up memory once everything is in place: the app then idles at a few MB.
             var trim = new System.Windows.Forms.Timer { Interval = 4000 };
@@ -65,7 +67,6 @@ namespace HorusTray.Tray
         private void BuildMenu()
         {
             _version = new ToolStripMenuItem { Enabled = false };
-            _update = new ToolStripMenuItem(null, null, (s, e) => CheckForUpdate());
             _langAuto = new ToolStripMenuItem(null, null, (s, e) => SetLanguage("auto"));
             _langEn = new ToolStripMenuItem(null, null, (s, e) => SetLanguage("en"));
             _langFr = new ToolStripMenuItem(null, null, (s, e) => SetLanguage("fr"));
@@ -75,19 +76,16 @@ namespace HorusTray.Tray
             _quit = new ToolStripMenuItem(null, null, (s, e) => Shutdown(true));
             _quit.Font = new Font(_menu.Font, FontStyle.Bold);
 
-            _menu.Items.AddRange(new ToolStripItem[]
-            {
-                _version, new ToolStripSeparator(),
-                _update, _language, _about, new ToolStripSeparator(),
-                _quit,
-            });
+            _menu.Items.AddRange(new ToolStripItem[] { _version, new ToolStripSeparator() });
+            _updates.AddTo(_menu.Items);
+            _menu.Items.AddRange(new ToolStripItem[] { _language, _about, new ToolStripSeparator(), _quit });
         }
 
         private void ApplyTexts()
         {
             _icon.Text = L.T("tooltip");
             _version.Text = L.T("version", AppInfo.VersionText);
-            _update.Text = L.T("check_updates");
+            _updates.RefreshTexts();
             _language.Text = L.T("language");
             _langAuto.Text = L.T("lang_auto");
             _langEn.Text = L.T("lang_en");
@@ -115,57 +113,11 @@ namespace HorusTray.Tray
         }
 
         // ------------------------------------------------------------------ updates
-        private void CheckForUpdate()
+        private static AppUpdate FindUpdate()
         {
-            if (_checking) return;
-            _checking = true;
-            _update.Enabled = false;
-            Task.Run(() =>
-            {
-                try
-                {
-                    var r = Updater.GetLatest();
-                    _ui.Post(_ => OnLatest(r, null), null);
-                }
-                catch (Exception ex)
-                {
-                    Log.Error("Update check", ex);
-                    _ui.Post(_ => OnLatest(null, ex), null);
-                }
-            });
-        }
-
-        private void OnLatest(Updater.ReleaseInfo r, Exception error)
-        {
-            _checking = false;
-            _update.Enabled = true;
-            if (error != null)
-            {
-                MessageBox.Show(L.T("update_check_failed", error.Message), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-            if (!Updater.IsNewer(r))
-            {
-                MessageBox.Show(L.T("update_none", AppInfo.VersionText), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-            var text = L.T("update_available_text", r.Version.ToString(3), AppInfo.VersionText);
-            if (MessageBox.Show(text, L.T("update_available_title"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-
-            _update.Enabled = false;
-            Task.Run(() =>
-            {
-                try { Updater.DownloadAndInstall(r); } // the new version's installer then asks us to exit
-                catch (Exception ex)
-                {
-                    Log.Error("Update", ex);
-                    _ui.Post(_ =>
-                    {
-                        _update.Enabled = true;
-                        MessageBox.Show(L.T("update_failed", ex.Message), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }, null);
-                }
-            });
+            var r = Updater.GetLatest();
+            // The new version's installer then asks us to exit.
+            return Updater.IsNewer(r) ? new AppUpdate(r.Version, () => Updater.DownloadAndInstall(r)) : null;
         }
 
         // ------------------------------------------------------------------ exit
@@ -195,6 +147,7 @@ namespace HorusTray.Tray
                 _exitEvent?.Dispose();
                 _promoter.Dispose();
                 _icon.Dispose();
+                _updates.Dispose();
                 _iconImage.Dispose();
                 _menu.Dispose();
             }

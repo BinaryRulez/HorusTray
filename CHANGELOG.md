@@ -3,6 +3,12 @@
 All notable changes to HorusTray. Versions follow [Semantic Versioning](https://semver.org/).
 CI publishes a GitHub release for each version listed here when `version.txt` is bumped on `main`.
 
+## [1.1.0] - 2026-12-27
+
+- Updates work the same way as in the other BinaryRulez apps. When one is found, click the notification to install it.
+- Too late to click? *Install update x.y.z* stays in the right-click menu, next to *Check for updates*.
+- If the update has been withdrawn in the meantime, a message says so and the menu entry goes away.
+
 ## [1.0.0] - 2026-12-06
 
 First release, replacing the original `OeilHorus` PowerShell script.

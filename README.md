@@ -38,7 +38,7 @@ The Eye of Horus appears near the clock and every icon in the notification area 
 | **Right-click menu** | *Check for updates*, *Language* (automatic, English, Français), *Website*, and *Quit*. |
 | **Quit** | Stops HorusTray at once **and** turns off its start with Windows: it stays off after a reboot until you start it again from the Start menu. Windows goes back to its default behaviour. |
 | **Installed apps** | Listed in *Settings › Apps › Installed apps*, where you can uninstall it cleanly. |
-| **Updates** | Right-click › *Check for updates*, or run the PowerShell command again. Downloads are checked against their SHA-256. |
+| **Updates** | Right-click › *Check for updates*, then click the notification, or later right-click › *Install update x.y.z*. Or run the PowerShell command again. Downloads are checked against their SHA-256. |
 | **English / French** | Follows the Windows display language by default; change it from the menu. |
 
 ### Resources
