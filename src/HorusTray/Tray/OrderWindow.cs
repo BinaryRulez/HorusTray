@@ -306,7 +306,26 @@ namespace HorusTray.Tray
                 try { using (var i = Icon.ExtractAssociatedIcon(icon.Path)) image = i.ToBitmap(); }
                 catch { image = SystemIcons.Application.ToBitmap(); }
             }
+            MakeVisible(image);
             return _images[icon.Key] = image;
+        }
+
+        /// <summary>Windows draws its own icons in white and recolours them for the taskbar: here, white on white would show nothing.</summary>
+        private void MakeVisible(Bitmap image)
+        {
+            var back = BackColor.GetBrightness();
+            var seen = false;
+            for (var y = 0; y < image.Height; y++)
+                for (var x = 0; x < image.Width; x++)
+                {
+                    var c = image.GetPixel(x, y);
+                    if (c.A < 32) continue;
+                    if (c.GetSaturation() > 0.1f && c.GetBrightness() < 0.97f || Math.Abs(c.GetBrightness() - back) > 0.3f) return;
+                    seen = true;
+                }
+            if (!seen) return;
+            for (var y = 0; y < image.Height; y++)
+                for (var x = 0; x < image.Width; x++) image.SetPixel(x, y, Color.FromArgb(image.GetPixel(x, y).A, ForeColor));
         }
 
         /// <summary>The name of the program, as Windows shows it.</summary>
