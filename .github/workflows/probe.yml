@@ -1,0 +1,15 @@
+name: Probe
+on: { push: { branches: ['claude/**'] } }
+jobs:
+  probe:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - run: dotnet build probe/Probe.csproj -c Release -o pout --nologo
+      - shell: pwsh
+        run: cd pout; ./Probe.exe; exit 0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "shots-${{ matrix.os }}", path: pout/shots }
