@@ -63,12 +63,14 @@ internal static class OrderTest
 
     private static void Hand(Point from, Point to)
     {
-        Cursor.Position = from; Thread.Sleep(150);
+        // Real pointer moves: the taskbar ignores a pointer that only jumps.
+        void Go(int x, int y) => mouse_event(0x8001, x * 65536 / 1024 + 32, y * 65536 / 768 + 42, 0, IntPtr.Zero);
+        Go(from.X, from.Y); Thread.Sleep(150);
         mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(150);
-        for (var i = 1; i <= 8; i++) { Cursor.Position = new Point(from.X + (to.X - from.X) * i / 8, from.Y + (to.Y - from.Y) * i / 8); Thread.Sleep(30); }
+        for (var i = 1; i <= 8; i++) { Go(from.X + (to.X - from.X) * i / 8, from.Y + (to.Y - from.Y) * i / 8); Thread.Sleep(30); }
         Thread.Sleep(150);
         mouse_event(4, 0, 0, 0, IntPtr.Zero); Thread.Sleep(100);
-        Cursor.Position = new Point(300, 300);
+        Go(300, 300);
     }
 
     private static Point On(char c, double part)

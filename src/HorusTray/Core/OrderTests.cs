@@ -23,7 +23,8 @@ namespace HorusTray.Core
             Same(Text(order), "NABCD", "a new icon keeps the place where it appears");
 
             order = Keys("ABCDE");
-            OrderPlan.Learn(order, Keys("DAE"));
+            check(OrderPlan.Moved(new ulong[] { 1, 2, 3, 4, 5 }, new ulong[] { 4, 1, 2, 3, 5 }) == 0, "the icon moved by hand is found");
+            OrderPlan.Learn(order, Keys("DAE"), "D|1");
             Same(Text(order), "DABCE", "a move by hand is learned, closed programs keep their place");
 
             order = new List<string> { "a|1", "b|10", "c|1" };

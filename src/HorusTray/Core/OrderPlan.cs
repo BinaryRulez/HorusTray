@@ -50,12 +50,27 @@ namespace HorusTray.Core
         }
 
         /// <summary>Makes the order match the screen, without losing the place of the icons that are not there.</summary>
-        public static bool Learn(List<string> order, IList<string> live)
+        /// <param name="byHand">The icon the user has moved, when it is known.</param>
+        public static bool Learn(List<string> order, IList<string> live, string byHand = null)
         {
             var moved = Misplaced(order, live);
+            if (moved.Count > 0 && byHand != null && live.Contains(byHand) && order.Remove(byHand))
+            {
+                InsertLike(order, live, byHand);
+                Learn(order, live);
+                return true;
+            }
             foreach (var key in moved) order.Remove(key);
             foreach (var key in live.Where(moved.Contains)) InsertLike(order, live, key);
             return moved.Count > 0;
+        }
+
+        /// <summary>The index, in the new list, of the only element that has moved. -1 when there is more to it.</summary>
+        public static int Moved(ulong[] before, ulong[] now)
+        {
+            for (var i = 0; i < now.Length; i++)
+                if (before.Length == now.Length && before[i] != now[i] && before.Where(id => id != now[i]).SequenceEqual(now.Where(id => id != now[i]))) return i;
+            return -1;
         }
 
         /// <summary>Puts an icon right after another one, or before it.</summary>

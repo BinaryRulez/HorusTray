@@ -189,7 +189,7 @@ namespace HorusTray.Core
             {
                 // The same icons in another order, and it was not us: the user has moved one by hand on the taskbar.
                 if (!_seen.SequenceEqual(ids)) _failures = 0;
-                if (DateTime.UtcNow - _movedAt > TimeSpan.FromSeconds(3) && _seen.Length == ids.Length && !_seen.SequenceEqual(ids) && new HashSet<ulong>(_seen).SetEquals(ids) && OrderPlan.Learn(_order, live))
+                if (DateTime.UtcNow - _movedAt > TimeSpan.FromSeconds(3) && _seen.Length == ids.Length && !_seen.SequenceEqual(ids) && new HashSet<ulong>(_seen).SetEquals(ids) && OrderPlan.Learn(_order, live, icons.ElementAtOrDefault(OrderPlan.Moved(_seen, ids))?.Key))
                 {
                     learned = true;
                     Settings.IconOrder = _order;
