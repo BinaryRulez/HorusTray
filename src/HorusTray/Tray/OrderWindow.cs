@@ -28,7 +28,9 @@ namespace HorusTray.Tray
         public OrderWindow(OrderKeeper keeper, Icon icon, Action capture)
         {
             _keeper = keeper;
-            var dark = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is int light && light == 0;
+            bool IsDark(string name) => Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", name, 1) is int light && light == 0;
+            var dark = IsDark("AppsUseLightTheme");
+            var darkBar = IsDark("SystemUsesLightTheme"); // like the taskbar, for which the icons are drawn
             BackColor = dark ? Color.FromArgb(32, 32, 32) : Color.FromArgb(243, 243, 243);
             ForeColor = dark ? Color.White : Color.FromArgb(27, 27, 27);
 
@@ -43,7 +45,7 @@ namespace HorusTray.Tray
             KeyPreview = true;
             StartPosition = FormStartPosition.Manual;
 
-            _bar = new IconBar(S(44), S(24)) { BackColor = dark ? Color.FromArgb(45, 45, 45) : Color.White, ForeColor = ForeColor };
+            _bar = new IconBar(S(44), S(24)) { BackColor = darkBar ? Color.FromArgb(45, 45, 45) : Color.White, ForeColor = darkBar ? Color.White : Color.Black };
             _bar.Moved += (key, neighbour, after) => { _keeper.Place(key, neighbour, after); Reload(); };
             _bar.HoverChanged += ShowStatus;
             _status = new Label { AutoSize = false, AutoEllipsis = true, Text = L.T("order_loading"), TextAlign = ContentAlignment.MiddleLeft };

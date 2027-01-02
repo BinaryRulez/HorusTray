@@ -33,5 +33,9 @@ jobs:
           ./OrderTest.exe 'HorusTray - ordre des icônes'
           $code = $LASTEXITCODE
           Write-Host '--- log'; Get-Content "$env:HORUSTRAY_INSTALL_DIR/HorusTray.log" -ErrorAction SilentlyContinue
+          $k = 'HKCU:\Control Panel\NotifyIconSettings'
+          $b = (Get-ItemProperty $k).UIOrderList
+          Write-Host '--- Windows'; for ($i = 0; $i -lt $b.Length; $i += 8) { $id = [BitConverter]::ToUInt64($b, $i); $p = Get-ItemProperty "$k\$id" -ErrorAction SilentlyContinue; Write-Host "ok    $id $($p.ExecutablePath) $($p.IconGuid) promoted=$($p.IsPromoted)" }
+          Write-Host '--- HorusTray'; (Get-ItemProperty 'HKCU:\Software\BinaryRulez\HorusTray').IconOrder | ForEach-Object { Write-Host "ok    $_" }
           Get-Process HorusTray -ErrorAction SilentlyContinue | Format-Table CPU, WorkingSet64
           exit $code

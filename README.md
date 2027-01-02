@@ -45,9 +45,17 @@ The Eye of Horus appears near the clock and every icon in the notification area 
 
 HorusTray does no polling. A background thread sleeps until Windows reports a change in the notification area settings (`RegNotifyChangeKeyValue`), makes any new or hidden icon visible, and goes back to sleep. At idle it uses **0 % CPU** and a few MB of memory. It never connects to the network except when you click *Check for updates*.
 
+## The order of the icons (Windows 11)
+
+- A new icon keeps the place where it first appears, even when its program is closed and started again.
+- **Left click** on the eye: drag the icons to their place. Closed programs are there too, dimmed.
+- **Right click**: *Capture the order of the icons*, *Keep the icons in place*.
+- An icon moved by hand on the taskbar is remembered.
+
 ## How it works
 
 - **Windows 11** stores one subkey per icon under `HKCU\Control Panel\NotifyIconSettings`. `IsPromoted = 1` shows the icon on the taskbar, anything else hides it in the overflow menu. HorusTray sets `IsPromoted = 1` on every icon, new ones included.
+- **Order**: Windows has no function to move an icon. HorusTray drags it with one `SendInput` call, which takes a few hundredths of a second, then puts the pointer and the active window back. It waits for the mouse and keyboard to rest, and for full screen programs to close. Nothing is injected into Explorer.
 - **Windows 10** has a single switch, `EnableAutoTray = 0` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer`. HorusTray sets it while running and removes it when you quit or uninstall.
 
 Everything is per user, in `HKCU`:
