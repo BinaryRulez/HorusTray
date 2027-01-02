@@ -4,7 +4,7 @@ using System.Text;
 
 namespace HorusTray.Util
 {
-    /// <summary>Tiny error log next to the exe, capped at 256 KB. Only problems are written: nothing in normal operation.</summary>
+    /// <summary>Tiny error log next to the exe, capped at 256 KB. Problems, and the icons put back at their place.</summary>
     internal static class Log
     {
         private const long MaxBytes = 256 * 1024;

@@ -17,6 +17,7 @@
     <Authors>BinaryRulez</Authors>
     <Copyright>Copyright (c) 2026 BinaryRulez</Copyright>
     <Description>HorusTray - keeps every notification area icon visible</Description>
+    <Prefer32Bit>false</Prefer32Bit>
     <DebugType>embedded</DebugType>
     <Deterministic>true</Deterministic>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

@@ -1,0 +1,41 @@
+name: Long tests
+
+# The order of the icons, on a real taskbar. A merge does not wait for it.
+
+on:
+  pull_request:
+    paths: ['src/**', 'tests/order/**', '.github/workflows/long-test.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: long-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  order:
+    name: Order of the icons
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: dotnet build src/HorusTray/HorusTray.csproj -c Release -o out --nologo
+      - run: dotnet build tests/order/OrderTest.csproj -c Release -o order --nologo
+      - shell: pwsh
+        run: |
+          $env:HORUSTRAY_INSTALL_DIR = "$PWD/installed"
+          New-Item 'HKCU:\Software\BinaryRulez\HorusTray' -Force | Set-ItemProperty -Name Language -Value fr
+          Start-Process out/HorusTray.exe '--install', '--quiet'
+          Start-Sleep 6
+          cd order
+          ./OrderTest.exe 'HorusTray - ordre des icônes'
+          $code = $LASTEXITCODE
+          Write-Host '--- log'; Get-Content "$env:HORUSTRAY_INSTALL_DIR/HorusTray.log" -ErrorAction SilentlyContinue
+          $k = 'HKCU:\Control Panel\NotifyIconSettings'
+          $b = (Get-ItemProperty $k).UIOrderList
+          Write-Host '--- Windows'; for ($i = 0; $i -lt $b.Length; $i += 8) { $id = [BitConverter]::ToUInt64($b, $i); $p = Get-ItemProperty "$k\$id" -ErrorAction SilentlyContinue; Write-Host "ok    $id $($p.ExecutablePath) $($p.IconGuid) promoted=$($p.IsPromoted)" }
+          Write-Host '--- HorusTray'; (Get-ItemProperty 'HKCU:\Software\BinaryRulez\HorusTray').IconOrder | ForEach-Object { Write-Host "ok    $_" }
+          Get-Process HorusTray -ErrorAction SilentlyContinue | Format-Table CPU, WorkingSet64
+          exit $code

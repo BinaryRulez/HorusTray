@@ -85,6 +85,8 @@ namespace HorusTray
             using (var icon = HorusIcon.Load(new Size(16, 16))) Check(icon.Width == 16, "16 px tray icon is embedded");
             using (var icon = HorusIcon.Load(new Size(32, 32))) Check(icon.Width == 32, "32 px tray icon is embedded");
 
+            OrderTests.Run(Check);
+
             // The icon promoter, on a scratch copy of the Windows 11 key layout.
             var testKey = @"Software\" + AppInfo.Publisher + @"\" + AppInfo.Name + "-selftest";
             Registry.CurrentUser.DeleteSubKeyTree(testKey, false);

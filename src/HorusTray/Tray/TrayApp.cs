@@ -19,6 +19,7 @@ namespace HorusTray.Tray
 
         private readonly SynchronizationContext _ui;
         private readonly TrayPromoter _promoter = new TrayPromoter();
+        private readonly OrderKeeper _keeper = new OrderKeeper();
         private readonly NotifyIcon _icon;
         private readonly UpdateMenu _updates;
         private readonly Icon _iconImage;
@@ -26,7 +27,8 @@ namespace HorusTray.Tray
         private readonly EventWaitHandle _exitEvent;
         private readonly RegisteredWaitHandle _exitWait;
 
-        private ToolStripMenuItem _version, _language, _langAuto, _langEn, _langFr, _about, _quit;
+        private ToolStripMenuItem _version, _arrange, _capture, _lock, _language, _langAuto, _langEn, _langFr, _about, _quit;
+        private OrderWindow _window;
         private bool _exiting;
 
         public TrayApp(bool firstRun, bool updated)
@@ -36,6 +38,7 @@ namespace HorusTray.Tray
             // The actual job: every icon visible, now and whenever a new one appears.
             TrayPromoter.SetWindows10ShowAll(true);
             _promoter.Start();
+            _keeper.Start();
 
             _iconImage = HorusIcon.Load();
             _icon = new NotifyIcon { Icon = _iconImage, Visible = false };
@@ -43,6 +46,7 @@ namespace HorusTray.Tray
             BuildMenu();
             ApplyTexts();
             _icon.ContextMenuStrip = _menu;
+            _icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ToggleWindow(); };
             _icon.Visible = true;
 
             // Signal from the installer: exit before an update, without touching autostart.
@@ -67,6 +71,11 @@ namespace HorusTray.Tray
         private void BuildMenu()
         {
             _version = new ToolStripMenuItem { Enabled = false };
+            _arrange = new ToolStripMenuItem(null, null, (s, e) => ShowWindow());
+            _capture = new ToolStripMenuItem(null, null, (s, e) => Capture());
+            _lock = new ToolStripMenuItem(null, null, (s, e) => _keeper.Locked = !_keeper.Locked);
+            _menu.Opening += (s, e) => _lock.Checked = _keeper.Locked;
+            _arrange.Enabled = _capture.Enabled = _lock.Enabled = OrderKeeper.Supported;
             _langAuto = new ToolStripMenuItem(null, null, (s, e) => SetLanguage("auto"));
             _langEn = new ToolStripMenuItem(null, null, (s, e) => SetLanguage("en"));
             _langFr = new ToolStripMenuItem(null, null, (s, e) => SetLanguage("fr"));
@@ -76,7 +85,7 @@ namespace HorusTray.Tray
             _quit = new ToolStripMenuItem(null, null, (s, e) => Shutdown(true));
             _quit.Font = new Font(_menu.Font, FontStyle.Bold);
 
-            _menu.Items.AddRange(new ToolStripItem[] { _version, new ToolStripSeparator() });
+            _menu.Items.AddRange(new ToolStripItem[] { _version, new ToolStripSeparator(), _arrange, _capture, _lock, new ToolStripSeparator() });
             _updates.AddTo(_menu.Items);
             _menu.Items.AddRange(new ToolStripItem[] { _language, _about, new ToolStripSeparator(), _quit });
         }
@@ -85,6 +94,9 @@ namespace HorusTray.Tray
         {
             _icon.Text = L.T("tooltip");
             _version.Text = L.T("version", AppInfo.VersionText);
+            _arrange.Text = L.T("arrange");
+            _capture.Text = L.T("capture");
+            _lock.Text = L.T("lock");
             _updates.RefreshTexts();
             _language.Text = L.T("language");
             _langAuto.Text = L.T("lang_auto");
@@ -99,11 +111,37 @@ namespace HorusTray.Tray
             _langFr.Checked = setting == "fr";
         }
 
+        // ------------------------------------------------------------------ order of the icons
+        private void ToggleWindow()
+        {
+            if (_window != null) _window.Close();
+            else if (!OrderKeeper.Supported) _updates.Notify(AppInfo.Name, L.T("windows11_only"));
+            else ShowWindow();
+        }
+
+        private void ShowWindow()
+        {
+            if (_window == null)
+            {
+                _window = new OrderWindow(_keeper, _iconImage, Capture);
+                _window.FormClosed += (s, e) => { _window.Dispose(); _window = null; };
+                _window.Show();
+            }
+            _window.Activate();
+        }
+
+        private void Capture()
+        {
+            try { _updates.Notify(L.T("captured_title"), L.T("captured_text", _keeper.Capture())); }
+            catch (Exception ex) { Log.Error("Capture", ex); }
+        }
+
         private void SetLanguage(string lang)
         {
             Settings.Language = lang;
             L.Apply(lang);
             ApplyTexts();
+            _window?.Close();
         }
 
         private static void OpenUrl(string url)
@@ -145,6 +183,8 @@ namespace HorusTray.Tray
             {
                 _exitWait?.Unregister(null);
                 _exitEvent?.Dispose();
+                _window?.Dispose();
+                _keeper.Dispose();
                 _promoter.Dispose();
                 _icon.Dispose();
                 _updates.Dispose();
