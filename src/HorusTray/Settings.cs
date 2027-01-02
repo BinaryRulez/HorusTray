@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Win32;
 using HorusTray.Util;
 
@@ -28,6 +30,45 @@ namespace HorusTray
                 }
                 catch (Exception ex) { Log.Error("Settings", ex); }
             }
+        }
+
+        /// <summary>The order to keep, left to right (see OrderPlan).</summary>
+        public static List<string> IconOrder
+        {
+            get { return (Read("IconOrder") as string[] ?? new string[0]).Where(k => k.Contains("|")).ToList(); }
+            set { Write("IconOrder", value.ToArray(), RegistryValueKind.MultiString); }
+        }
+
+        /// <summary>Puts the icons back at their place by itself.</summary>
+        public static bool LockOrder
+        {
+            get { return !(Read("LockOrder") is int v) || v != 0; }
+            set { Write("LockOrder", value ? 1 : 0, RegistryValueKind.DWord); }
+        }
+
+        /// <summary>The window shows only the icons that are on the taskbar.</summary>
+        public static bool OnlyPresent
+        {
+            get { return Read("OnlyPresent") is int v && v != 0; }
+            set { Write("OnlyPresent", value ? 1 : 0, RegistryValueKind.DWord); }
+        }
+
+        private static object Read(string name)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(AppInfo.SettingsKey)) return k?.GetValue(name);
+            }
+            catch { return null; }
+        }
+
+        private static void Write(string name, object value, RegistryValueKind kind)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.CreateSubKey(AppInfo.SettingsKey)) k.SetValue(name, value, kind);
+            }
+            catch (Exception ex) { Log.Error("Settings", ex); }
         }
 
         /// <summary>Removes every setting (uninstall).</summary>

@@ -3,6 +3,15 @@
 All notable changes to HorusTray. Versions follow [Semantic Versioning](https://semver.org/).
 CI publishes a GitHub release for each version listed here when `version.txt` is bumped on `main`.
 
+## [1.2.0] - 2027-01-02
+
+- **Every icon keeps its place.** A new icon stays where it first appears, and comes back there each time its program restarts, even after an update. Nothing to do.
+- When Windows puts an icon somewhere else, HorusTray slides it back with the mouse, in a few hundredths of a second. It waits until the mouse and keyboard are at rest, and never does it in a full screen game.
+- **Left click on the eye:** a window with all the icons, to drag each one to its place. Programs that are closed are there too, dimmed, with their place reserved. *Only the icons present now* hides them.
+- **Right click:** *Capture the order of the icons* and *Keep the icons in place* (on by default).
+- An icon moved by hand on the taskbar is remembered as well.
+- The order needs Windows 11.
+
 ## [1.1.0] - 2026-12-27
 
 - Updates work the same way as in the other BinaryRulez apps. When one is found, click the notification to install it.
